@@ -24,6 +24,10 @@ def run_sql_file(conn, path: Path):
     statements = [stmt.strip() for stmt in cleaned.split(";") if stmt.strip()]
     with conn.cursor() as cur:
         for stmt in statements:
+            upper = stmt.upper()
+            # Database creation and selection are handled in main() using Config.MYSQL_DB
+            if upper.startswith("CREATE DATABASE") or upper.startswith("USE "):
+                continue
             cur.execute(stmt)
 
 
@@ -225,7 +229,18 @@ def seed_demo_actors(conn):
 
 def main():
     print(f"Initializing MySQL database '{Config.MYSQL_DB}' at {Config.MYSQL_HOST}:{Config.MYSQL_PORT}...")
-    conn = get_connection(include_db=False, autocommit=False)
+    try:
+        # Works directly on hosted MySQL (e.g., PythonAnywhere) where DB is pre-created
+        conn = get_connection(include_db=True, autocommit=False)
+    except Exception:
+        conn = get_connection(include_db=False, autocommit=False)
+        with conn.cursor() as cur:
+            cur.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{Config.MYSQL_DB}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+            cur.execute(f"USE `{Config.MYSQL_DB}`")
+        conn.commit()
     try:
         run_sql_file(conn, BASE_DIR / "database" / "schema.sql")
         conn.commit()
