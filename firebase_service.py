@@ -8,6 +8,7 @@ Handles push notifications for:
 Runs safely in fallback (logged/simulated) mode when no Firebase service
 account JSON is configured, so local development keeps working seamlessly.
 """
+import json
 import logging
 from pathlib import Path
 from typing import Iterable, Optional
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 _firebase_initialized = False
 _firebase_available = False
 _init_error: Optional[str] = None
+_resolved_project_id: Optional[str] = None
 
 try:
     import firebase_admin
@@ -31,7 +33,7 @@ except ImportError:  # pragma: no cover
 
 def init_firebase() -> bool:
     """Initialize Firebase Admin SDK once if credentials exist."""
-    global _firebase_initialized, _firebase_available, _init_error
+    global _firebase_initialized, _firebase_available, _init_error, _resolved_project_id
 
     if _firebase_initialized:
         return _firebase_available
@@ -43,14 +45,38 @@ def init_firebase() -> bool:
         logger.warning(_init_error)
         return False
 
+    # Option 1: Direct JSON string in FIREBASE_CREDENTIALS_JSON env var
+    cred_json = (Config.FIREBASE_CREDENTIALS_JSON or "").strip()
+    if cred_json:
+        try:
+            info = json.loads(cred_json)
+            if not firebase_admin._apps:
+                cred = credentials.Certificate(info)
+                firebase_admin.initialize_app(cred)
+            _resolved_project_id = info.get("project_id") or Config.FIREBASE_PROJECT_ID or None
+            _firebase_available = True
+            _init_error = None
+            logger.info("Firebase Admin SDK initialized from FIREBASE_CREDENTIALS_JSON.")
+            return True
+        except Exception as exc:
+            _init_error = f"Firebase JSON initialization failed: {exc}"
+            logger.error(_init_error)
+            return False
+
+    # Option 2: File path (check configured path, app root, and /etc/secrets)
     cred_path = Config.FIREBASE_CREDENTIALS_PATH
     if not cred_path:
         _init_error = "FIREBASE_CREDENTIALS_PATH is not set in .env."
         return False
 
-    resolved = Path(cred_path)
-    if not resolved.exists():
-        _init_error = f"Firebase credentials file not found: {resolved}"
+    candidates = [
+        Path(cred_path),
+        Path(Path(cred_path).name),
+        Path("/etc/secrets") / Path(cred_path).name,
+    ]
+    resolved = next((p for p in candidates if p.exists()), None)
+    if resolved is None:
+        _init_error = f"Firebase credentials file not found: {cred_path}"
         logger.warning(_init_error)
         return False
 
@@ -58,9 +84,17 @@ def init_firebase() -> bool:
         if not firebase_admin._apps:
             cred = credentials.Certificate(str(resolved))
             firebase_admin.initialize_app(cred)
+        try:
+            _resolved_project_id = (
+                json.loads(resolved.read_text(encoding="utf-8")).get("project_id")
+                or Config.FIREBASE_PROJECT_ID
+                or None
+            )
+        except Exception:
+            _resolved_project_id = Config.FIREBASE_PROJECT_ID or None
         _firebase_available = True
         _init_error = None
-        logger.info("Firebase Admin SDK initialized successfully.")
+        logger.info("Firebase Admin SDK initialized successfully from %s.", resolved)
         return True
     except Exception as exc:
         _init_error = f"Firebase initialization failed: {exc}"
@@ -81,7 +115,7 @@ def get_firebase_status() -> dict:
     return {
         "admin_ready": configured,
         "web_ready": web_configured,
-        "project_id": Config.FIREBASE_PROJECT_ID or None,
+        "project_id": _resolved_project_id or Config.FIREBASE_PROJECT_ID or None,
         "mode": "live" if configured else "simulated",
         "message": (
             "Firebase Cloud Messaging is live."
