@@ -16,6 +16,11 @@ def get_connection(include_db: bool = True, autocommit: bool = False):
     }
     if include_db:
         kwargs["database"] = Config.MYSQL_DB
+    use_ssl = Config.MYSQL_SSL == "true" or (
+        Config.MYSQL_SSL == "auto" and "aivencloud.com" in Config.MYSQL_HOST
+    )
+    if use_ssl:
+        kwargs["ssl"] = {"check_hostname": False}
     return pymysql.connect(**kwargs)
 
 

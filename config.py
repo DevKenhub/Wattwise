@@ -11,6 +11,7 @@ class Config:
     MYSQL_USER = os.getenv("MYSQL_USER", "root")
     MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
     MYSQL_DB = os.getenv("MYSQL_DB", "wattwise_db")
+    MYSQL_SSL = os.getenv("MYSQL_SSL", "auto").lower()
     DEBUG = os.getenv("FLASK_DEBUG", "true").lower() == "true"
 
     # Firebase Cloud Messaging configuration
