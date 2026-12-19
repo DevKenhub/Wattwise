@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Login — WattWise</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body class="auth-page">
   <div class="auth-card">
     <div class="auth-logo">
-      <span class="brand-icon">W</span>
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="WattWise Logo" width="40" height="40" style="border-radius:10px;" />
       <h1>WattWise</h1>
     </div>
     <p class="auth-subtitle">Audit and verify tenant electricity sub-metering charges against official ERC/DU rates.</p>

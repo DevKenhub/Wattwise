@@ -111,6 +111,11 @@ def inject_globals():
 # Health Check
 # ---------------------------------------------------------------------------
 
+@app.route("/favicon.ico")
+def favicon():
+    return redirect(url_for("static", filename="favicon.svg"))
+
+
 @app.route("/api/health")
 def api_health():
     ok, message = test_connection()
