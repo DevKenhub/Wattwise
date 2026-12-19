@@ -1,54 +1,96 @@
-# WattWise — Python + MySQL Web Application
+# WattWise — Transparent Electricity Sub-Metering Audit Platform
 
-A web-based platform for auditing and verifying tenant electricity sub-metering charges against official ERC-approved Distribution Utility (DU) rates.
+**Proponent:** Daniel Ken A. Paumba  
+**Tech Stack:** Python (Flask) · MySQL 8.0 (InnoDB) · Firebase Cloud Messaging (FCM) · HTML5 / CSS3 / JavaScript
 
-## Core UI Included
-1. **Registration** (`/register`) — Tenant or Landlord signup (atomic MySQL transaction)
-2. **Login** (`/login`) — Role-aware authentication against `USER_ACCOUNT`
-3. **Display Interfaces** (`/dashboard`, `/bills`, `/rates`, `/disputes`) — Live MySQL retrieval, KPI cards, search & filter
-4. **Data Entry** (`/bills/new`) — Record new sub-meter bill with live kWh & total calculation
-5. **Update** (`/bills/<id>/edit`) — Edit and recalculate existing sub-meter bills
-6. **Delete** (`/bills/<id>/delete`) — Confirmation-guarded delete from MySQL
-7. **Transaction (2 Actors: Tenant ↔ Landlord)** (`/transactions`) — Atomic `BEGIN / COMMIT / ROLLBACK` across `AUDIT`, `DISPUTE`, `DISPUTE_EVENT`, and `SUBMETER_BILL`
+WattWise is a web-based platform that enables tenants and landlords to record electricity sub-meter bills, compare charged rates against official ERC-approved Distribution Utility (DU) rate schedules (e.g., VECO, Meralco, MECO), automatically flag overcharges beyond a configurable tolerance, and resolve billing disputes through atomic two-actor MySQL transactions.
 
-Complete required documentation is in [DOCUMENTATION.md](DOCUMENTATION.md).
+---
 
-## Setup & Run (Windows PowerShell)
+## Core Website UI Requirements
 
-1. **Install Python dependencies:**
+| Requirement | Route | Description |
+|---|---|---|
+| **Registration** | `/register` | Tenant or Landlord account creation with password hashing and atomic profile insertion |
+| **Login** | `/login` | Role-aware authentication against `USER_ACCOUNT` |
+| **Display Interfaces** | `/dashboard`, `/bills`, `/rates`, `/disputes` | Live MySQL retrieval, KPI cards, search/filter, official DU rates, and dispute logs |
+| **Data Entry (1)** | `/bills/new` | Captures sub-meter bill fields with live kWh & total calculation and inserts into `SUBMETER_BILL` |
+| **Update (1)** | `/bills/<id>/edit` | Edits existing bill readings/rates and saves recalculated totals to MySQL |
+| **Delete (1)** | `/bills/<id>/delete` | Confirmation screen displaying linked audit/dispute counts before cascade deletion |
+| **Transaction (1 — 2 Actors)** | `/transactions` | **Tenant ↔ Landlord** atomic `BEGIN / COMMIT / ROLLBACK` transactions across `AUDIT`, `DISPUTE`, `DISPUTE_EVENT`, and `SUBMETER_BILL` |
+| **Alerts (Firebase FCM)** | `/notifications` | Push notification status, device token registration (`USER_DEVICE_TOKEN`), and `NOTIFICATION_LOG` |
+
+---
+
+## Two-Actor ACID Transaction Workflow (`/transactions`)
+
+1. **Actor 1 — Tenant (`POST /transactions/file-dispute`):**
+   - Locks the target `SUBMETER_BILL` row (`SELECT ... FOR UPDATE`), recomputes expected cost against the selected `DU_RATE_SCHEDULE`, and atomically inserts into `AUDIT`, `DISPUTE`, and `DISPUTE_EVENT` (`ACTOR_ROLE = 'TENANT'`).
+2. **Actor 2 — Landlord (`POST /transactions/resolve-dispute`):**
+   - Locks the `DISPUTE` row, updates `DISPUTE` status/resolution notes, optionally adjusts `SUBMETER_BILL` to the official DU rate, and logs `DISPUTE_EVENT` (`ACTOR_ROLE = 'LANDLORD'`).
+   - Rolls back all changes automatically if any step fails.
+
+---
+
+## Project Structure
+
+```text
+WattWise/
+├── app.py                  # Flask application, auth, CRUD routes, and ACID transactions
+├── config.py               # Environment configuration loader
+├── db.py                   # PyMySQL connection helper
+├── firebase_service.py     # Firebase Cloud Messaging (FCM) service (live + simulated fallback)
+├── init_db.py              # Initializes MySQL schema, reference rates, and demo accounts
+├── requirements.txt        # Python dependencies
+├── .env.example            # Environment variable template (safe for Git)
+├── DOCUMENTATION.md        # Complete project documentation (Cover Page through Developer Profile)
+├── database/
+│   ├── schema.sql          # 18-table InnoDB MySQL schema
+│   └── seed.sql            # Official DU, customer class, and rate schedule seed data
+├── static/
+│   ├── css/style.css       # Responsive UI stylesheet
+│   └── firebase-messaging-sw.js
+└── templates/              # Jinja2 HTML templates
+```
+
+---
+
+## Local Setup & Run (Windows PowerShell)
+
+1. **Install dependencies:**
    ```powershell
    python -m pip install -r requirements.txt
    ```
 
-2. **Configure MySQL credentials:**
-   Copy `.env.example` to `.env` and update `MYSQL_USER` / `MYSQL_PASSWORD`:
+2. **Configure environment variables:**
    ```powershell
    Copy-Item .env.example .env
    ```
+   Edit `.env` and set your MySQL credentials (`MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DB=wattwise_db`).
 
 3. **Initialize MySQL database & demo data:**
-   Make sure MySQL Server 8.0 is running, then run:
    ```powershell
    python init_db.py
    ```
 
-4. **Start the Flask web app:**
+4. **Start the application:**
    ```powershell
    python app.py
    ```
    Open `http://127.0.0.1:5000` in your browser.
 
-## Demo Accounts (created by `init_db.py`)
+---
+
+## Demo Login Accounts
+
 | Role | Email | Password |
 |---|---|---|
 | **Tenant** | `tenant@wattwise.ph` | `Tenant123!` |
 | **Landlord** | `landlord@wattwise.ph` | `Landlord123!` |
 | **Admin** | `admin@wattwise.ph` | `Admin123!` |
 
-## Optional: Enable Live Firebase Cloud Messaging (Push Notifications)
-WattWise works in **simulated/logged mode** out of the box (saving every alert to `NOTIFICATION_LOG`). To enable live browser push notifications:
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Go to **Project Settings → Service accounts → Generate new private key**, save it as `firebase-service-account.json` in the project root (or set `FIREBASE_CREDENTIALS_PATH` in `.env`).
-3. Go to **Project Settings → General → Your apps (Web)** and copy the web config values into `.env` (`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`).
-4. Go to **Project Settings → Cloud Messaging → Web Push certificates**, generate a key pair, and set `FIREBASE_VAPID_KEY` in `.env`.
-5. Restart `python app.py`, visit `/notifications`, and click **Enable Browser Push**.
+---
+
+## Documentation
+
+Full project documentation (Cover Page, Concept Paper, Problem, Solution, Features, Objectives, Program Workflow, Market Validation Questionnaire, Technology Stack, Crow's Foot ERD, Data Dictionary, Core UI, and Developer's Profile) is available in [DOCUMENTATION.md](DOCUMENTATION.md).
