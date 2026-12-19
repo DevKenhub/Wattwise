@@ -8,6 +8,7 @@ Handles push notifications for:
 Runs safely in fallback (logged/simulated) mode when no Firebase service
 account JSON is configured, so local development keeps working seamlessly.
 """
+import base64
 import json
 import logging
 from pathlib import Path
@@ -45,10 +46,12 @@ def init_firebase() -> bool:
         logger.warning(_init_error)
         return False
 
-    # Option 1: Direct JSON string in FIREBASE_CREDENTIALS_JSON env var
+    # Option 1: Direct JSON or Base64-encoded JSON in FIREBASE_CREDENTIALS_JSON env var
     cred_json = (Config.FIREBASE_CREDENTIALS_JSON or "").strip()
     if cred_json:
         try:
+            if not cred_json.startswith("{"):
+                cred_json = base64.b64decode(cred_json).decode("utf-8")
             info = json.loads(cred_json)
             if not firebase_admin._apps:
                 cred = credentials.Certificate(info)
