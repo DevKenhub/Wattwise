@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}WattWise{% endblock %} — Electricity Billing Audit Platform</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <nav class="navbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-icon">W</span>
+      <span>WattWise</span>
+    </a>
+
+    {% if current_user %}
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="{{ url_for('list_bills') }}" class="{% if request.endpoint in ('list_bills', 'edit_bill', 'delete_bill') %}active{% endif %}">Bills</a>
+      <a href="{{ url_for('create_bill') }}" class="{% if request.endpoint == 'create_bill' %}active{% endif %}">+ Data Entry</a>
+      <a href="{{ url_for('transactions') }}" class="{% if request.endpoint == 'transactions' %}active{% endif %}">Transaction</a>
+      <a href="{{ url_for('list_rates') }}" class="{% if request.endpoint == 'list_rates' %}active{% endif %}">DU Rates</a>
+      <a href="{{ url_for('list_disputes') }}" class="{% if request.endpoint == 'list_disputes' %}active{% endif %}">Disputes</a>
+      <a href="{{ url_for('notifications') }}" class="{% if request.endpoint == 'notifications' %}active{% endif %}">Alerts</a>
+    </div>
+
+    <div class="nav-user">
+      <span class="role-pill">{{ current_user.role }}</span>
+      <span>{{ current_user.name }}</span>
+      <a class="btn-logout" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+    {% endif %}
+  </nav>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    WattWise &copy; {{ now_year }} — Transparent Electricity Sub-Metering Audit Platform &middot; Proponent: Daniel Ken A. Paumba
+  </footer>
+</body>
+</html>

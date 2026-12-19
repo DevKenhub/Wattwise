@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Sub-Meter Bills{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Sub-Meter Bills (Display Interface)</h1>
+    <p>Retrieve, search, inspect, update, or delete sub-meter billing records stored in MySQL.</p>
+  </div>
+  <a href="{{ url_for('create_bill') }}" class="btn btn-primary">+ Data Entry: New Bill</a>
+</div>
+
+<div class="card">
+  <form method="GET" action="{{ url_for('list_bills') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search by tenant, landlord, property, or unit..." />
+    <select name="status">
+      <option value="" {% if not status_filter %}selected{% endif %}>All Audit Statuses</option>
+      <option value="FLAGGED" {% if status_filter == 'FLAGGED' %}selected{% endif %}>Flagged Overcharge</option>
+      <option value="OK" {% if status_filter == 'OK' %}selected{% endif %}>Compliant (OK)</option>
+      <option value="UNAUDITED" {% if status_filter == 'UNAUDITED' %}selected{% endif %}>Unaudited</option>
+    </select>
+    <button type="submit" class="btn btn-secondary">Filter</button>
+    <a href="{{ url_for('list_bills') }}" class="btn btn-secondary">Reset</a>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Bill ID</th>
+          <th>Tenant</th>
+          <th>Landlord</th>
+          <th>Unit</th>
+          <th>Period</th>
+          <th class="text-right">Prev → Curr</th>
+          <th class="text-right">kWh</th>
+          <th class="text-right">Rate/kWh</th>
+          <th class="text-right">Total</th>
+          <th>Audit Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bills %}
+        <tr>
+          <td class="mono">#{{ b.SUB_BILL_ID }}</td>
+          <td>{{ b.TENANT_NAME }}</td>
+          <td>{{ b.LANDLORD_NAME }}</td>
+          <td>{{ b.PROPERTY_NAME }} ({{ b.UNIT_NUMBER }})</td>
+          <td class="mono">{{ b.BILLING_PERIOD_START }}<br />{{ b.BILLING_PERIOD_END }}</td>
+          <td class="text-right mono">{{ "{:,.1f}".format(b.PREV_READING) }} → {{ "{:,.1f}".format(b.CURR_READING) }}</td>
+          <td class="text-right">{{ "{:,.2f}".format(b.KWH_CONSUMED) }}</td>
+          <td class="text-right mono">₱{{ "{:,.4f}".format(b.CHARGED_RATE_PER_KWH) }}</td>
+          <td class="text-right"><strong>₱{{ "{:,.2f}".format(b.CHARGED_TOTAL) }}</strong></td>
+          <td>
+            {% if b.AUDIT_STATUS == 'FLAGGED' %}
+              <span class="badge badge-flagged">Flagged (+{{ "{:.1f}".format(b.VARIANCE_PCT) }}%)</span>
+            {% elif b.AUDIT_STATUS == 'OK' %}
+              <span class="badge badge-ok">OK</span>
+            {% else %}
+              <span class="badge badge-neutral">Unaudited</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="btn-group">
+              <a href="{{ url_for('edit_bill', sub_bill_id=b.SUB_BILL_ID) }}" class="btn btn-secondary btn-sm">Update</a>
+              <a href="{{ url_for('delete_bill', sub_bill_id=b.SUB_BILL_ID) }}" class="btn btn-danger btn-sm">Delete</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-muted">No matching sub-meter bills found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

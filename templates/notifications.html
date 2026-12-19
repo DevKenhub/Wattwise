@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Firebase Push Notifications{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Firebase Cloud Messaging (Alerts)</h1>
+    <p>Real-time push notifications for ERC/DU rate changes and 2-actor dispute updates.</p>
+  </div>
+  <div class="btn-group">
+    <button type="button" class="btn btn-primary" onclick="enableFirebasePush()" {% if not fb_status.web_ready %}disabled{% endif %}>
+      Enable Browser Push
+    </button>
+    <form method="POST" action="{{ url_for('notifications_test') }}" style="display:inline;">
+      <button type="submit" class="btn btn-secondary">Send Test Alert</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Firebase Connection Status</h2>
+      {% if fb_status.admin_ready %}
+        <span class="badge badge-ok">Live</span>
+      {% else %}
+        <span class="badge badge-open">Simulated</span>
+      {% endif %}
+    </div>
+    <table>
+      <tbody>
+        <tr>
+          <th style="width:180px;">Admin SDK</th>
+          <td>
+            {% if fb_status.admin_ready %}
+              <span class="badge badge-ok">Connected</span>
+            {% else %}
+              <span class="badge badge-neutral">Not Configured</span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th>Web Push SDK</th>
+          <td>
+            {% if fb_status.web_ready %}
+              <span class="badge badge-ok">Ready</span>
+            {% else %}
+              <span class="badge badge-neutral">Needs .env Keys</span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th>Project ID</th>
+          <td class="mono">{{ fb_status.project_id or '—' }}</td>
+        </tr>
+        <tr>
+          <th>Details</th>
+          <td class="text-muted">{{ fb_status.message }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p id="fcm-client-status" class="form-hint" style="margin-top:0.85rem;"></p>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Broadcast Rate Change Alert</h2>
+      <span class="badge badge-landlord">Topic: rate_alerts</span>
+    </div>
+    <form method="POST" action="{{ url_for('notifications_rate_alert') }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="du_code">Distribution Utility</label>
+          <select id="du_code" name="du_code">
+            <option value="VECO">VECO</option>
+            <option value="MERALCO">MERALCO</option>
+            <option value="MECO">MECO</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="new_rate">New Rate / kWh (₱)</label>
+          <input id="new_rate" name="new_rate" type="number" step="0.0001" placeholder="e.g., 12.1500" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="message">Alert Message (Optional)</label>
+        <input id="message" name="message" type="text" placeholder="e.g., Effective Jan 2027, VECO Residential rate updated." />
+      </div>
+      <button type="submit" class="btn btn-amber" style="width:100%;">Send Rate Alert</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Your Registered Devices (<code>USER_DEVICE_TOKEN</code>)</h2>
+    <span class="badge badge-neutral">{{ devices|length }} device(s)</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Token ID</th>
+          <th>Device Label</th>
+          <th>Token Preview</th>
+          <th>Last Seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in devices %}
+        <tr>
+          <td class="mono">#{{ d.TOKEN_ID }}</td>
+          <td>{{ d.DEVICE_LABEL }}</td>
+          <td class="mono">{{ d.TOKEN_PREVIEW }}...</td>
+          <td class="mono">{{ d.LAST_SEEN_AT }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted">No browser push devices registered yet. Configure Firebase keys in <code>.env</code> and click "Enable Browser Push".</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Notification Delivery Log (<code>NOTIFICATION_LOG</code>)</h2>
+    <span class="badge badge-neutral">{{ logs|length }} recent</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Recipient</th>
+          <th>Title</th>
+          <th>Message</th>
+          <th>Channel</th>
+          <th>Mode</th>
+          <th>Sent At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in logs %}
+        <tr>
+          <td class="mono">#{{ n.NOTIF_ID }}</td>
+          <td>{{ n.USER_EMAIL or 'Topic Broadcast' }}</td>
+          <td><strong>{{ n.TITLE }}</strong></td>
+          <td>{{ n.BODY }}</td>
+          <td class="mono">{{ n.CHANNEL }}</td>
+          <td>
+            <span class="badge {% if n.DELIVERY_MODE == 'live' %}badge-ok{% elif n.DELIVERY_MODE == 'simulated' %}badge-open{% else %}badge-neutral{% endif %}">
+              {{ n.DELIVERY_MODE }}
+            </span>
+          </td>
+          <td class="mono">{{ n.SENT_AT }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">No notifications logged yet. File/resolve a dispute or send a test alert above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if fb_status.web_ready %}
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script>
+  const fbConfig = {{ web_config | tojson }};
+  async function enableFirebasePush() {
+    const statusEl = document.getElementById("fcm-client-status");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        statusEl.textContent = "Notification permission was denied in this browser.";
+        return;
+      }
+
+      if (!firebase.apps.length) {
+        firebase.initializeApp({
+          apiKey: fbConfig.apiKey,
+          authDomain: fbConfig.authDomain,
+          projectId: fbConfig.projectId,
+          storageBucket: fbConfig.storageBucket,
+          messagingSenderId: fbConfig.messagingSenderId,
+          appId: fbConfig.appId,
+        });
+      }
+
+      const swParams = new URLSearchParams({
+        apiKey: fbConfig.apiKey,
+        authDomain: fbConfig.authDomain,
+        projectId: fbConfig.projectId,
+        storageBucket: fbConfig.storageBucket,
+        messagingSenderId: fbConfig.messagingSenderId,
+        appId: fbConfig.appId,
+      });
+      const registration = await navigator.serviceWorker.register(
+        "/static/firebase-messaging-sw.js?" + swParams.toString()
+      );
+
+      const messaging = firebase.messaging();
+      const token = await messaging.getToken({
+        vapidKey: fbConfig.vapidKey,
+        serviceWorkerRegistration: registration,
+      });
+
+      const res = await fetch("/api/notifications/register-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: token,
+          device_label: navigator.userAgent.slice(0, 60),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        statusEl.textContent = "Push notifications enabled! Reloading...";
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        statusEl.textContent = "Failed to save token: " + (data.error || "Unknown error");
+      }
+    } catch (err) {
+      statusEl.textContent = "Firebase Push setup error: " + err.message;
+    }
+  }
+</script>
+{% endif %}
+{% endblock %}

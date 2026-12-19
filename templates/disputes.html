@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Disputes & Audit Trail{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Disputes & Event Trail</h1>
+    <p>Track overcharge complaints and the immutable <code>DISPUTE_EVENT</code> timeline across Tenant and Landlord.</p>
+  </div>
+  <a href="{{ url_for('transactions') }}" class="btn btn-amber">Go to Transaction Interface</a>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2>Dispute Cases (<code>DISPUTE</code>)</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Bill / Audit</th>
+          <th>Tenant</th>
+          <th>Landlord</th>
+          <th class="text-right">Expected</th>
+          <th class="text-right">Charged</th>
+          <th class="text-right">Variance</th>
+          <th>Filed To</th>
+          <th>Status</th>
+          <th>Resolution Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in disputes %}
+        <tr>
+          <td class="mono">#{{ d.DISPUTE_ID }}</td>
+          <td class="mono">Bill #{{ d.SUB_BILL_ID }} / A#{{ d.AUDIT_ID }}</td>
+          <td>{{ d.TENANT_NAME }}</td>
+          <td>{{ d.LANDLORD_NAME }}</td>
+          <td class="text-right">₱{{ "{:,.2f}".format(d.EXPECTED_AMOUNT) }}</td>
+          <td class="text-right">₱{{ "{:,.2f}".format(d.CHARGED_AMOUNT) }}</td>
+          <td class="text-right"><strong>₱{{ "{:,.2f}".format(d.VARIANCE_AMOUNT) }}</strong></td>
+          <td>{{ d.FILED_TO }}</td>
+          <td>
+            {% if d.DISPUTE_STATUS == 'OPEN' %}
+              <span class="badge badge-open">Open</span>
+            {% elif d.DISPUTE_STATUS == 'IN_REVIEW' %}
+              <span class="badge badge-review">In Review</span>
+            {% else %}
+              <span class="badge badge-ok">{{ d.DISPUTE_STATUS }}</span>
+            {% endif %}
+          </td>
+          <td>{{ d.RESOLUTION_NOTES or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-muted">No disputes recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2>Recent Transaction Events (<code>DISPUTE_EVENT</code>)</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Event ID</th>
+          <th>Dispute</th>
+          <th>Actor</th>
+          <th>Event Type</th>
+          <th>Timestamp</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td class="mono">#{{ e.EVENT_ID }}</td>
+          <td class="mono">#{{ e.DISPUTE_ID }}</td>
+          <td>
+            <span class="badge {% if e.ACTOR_ROLE == 'TENANT' %}badge-tenant{% elif e.ACTOR_ROLE == 'LANDLORD' %}badge-landlord{% else %}badge-neutral{% endif %}">
+              {{ e.ACTOR_ROLE }}
+            </span>
+          </td>
+          <td class="mono">{{ e.EVENT_TYPE }}</td>
+          <td class="mono">{{ e.EVENT_DATE }}</td>
+          <td>{{ e.EVENT_NOTES or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No dispute events logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

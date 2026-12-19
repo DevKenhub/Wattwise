@@ -1,0 +1,35 @@
+# ============================================================
+# WattWise: Sample Seed Data (seed.sql)
+# Safe demo records for testing UI, CRUD, and Transactions
+# ============================================================
+
+USE wattwise_db;
+
+-- Distribution Utilities
+INSERT IGNORE INTO DISTRIBUTION_UTILITY (DU_CODE, DU_NAME, DU_REGION, DU_CONTACT) VALUES
+('VECO', 'Visayan Electric Company', 'Metro Cebu', '(032) 230-8326'),
+('MERALCO', 'Manila Electric Company', 'Metro Manila', '16211'),
+('MECO', 'Mactan Electric Company', 'Mactan / Lapu-Lapu', '(032) 340-0033');
+
+-- Customer Classes
+INSERT IGNORE INTO CUSTOMER_CLASS (CLASS_CODE, CLASS_NAME, CLASS_DESCRIPTION) VALUES
+('RES', 'Residential', 'Standard residential households and apartments'),
+('COM_S', 'Small Commercial', 'Small shops, boarding houses, and dormitories'),
+('COM_M', 'Medium Commercial', 'Mid-sized commercial buildings and condos');
+
+-- Official ERC-approved DU Rate Schedules
+INSERT INTO DU_RATE_SCHEDULE (DU_CODE, CLASS_CODE, RATE_PER_KWH, EFFECTIVE_DATE, EXPIRY_DATE, SOURCE_REF, IS_CURRENT)
+SELECT 'VECO', 'RES', 11.8500, '2026-12-01', NULL, 'ERC-VECO-2026-12-RES', 'Y'
+WHERE NOT EXISTS (SELECT 1 FROM DU_RATE_SCHEDULE WHERE SOURCE_REF = 'ERC-VECO-2026-12-RES');
+
+INSERT INTO DU_RATE_SCHEDULE (DU_CODE, CLASS_CODE, RATE_PER_KWH, EFFECTIVE_DATE, EXPIRY_DATE, SOURCE_REF, IS_CURRENT)
+SELECT 'VECO', 'RES', 11.5200, '2026-11-01', '2026-11-30', 'ERC-VECO-2026-11-RES', 'N'
+WHERE NOT EXISTS (SELECT 1 FROM DU_RATE_SCHEDULE WHERE SOURCE_REF = 'ERC-VECO-2026-11-RES');
+
+INSERT INTO DU_RATE_SCHEDULE (DU_CODE, CLASS_CODE, RATE_PER_KWH, EFFECTIVE_DATE, EXPIRY_DATE, SOURCE_REF, IS_CURRENT)
+SELECT 'VECO', 'COM_S', 12.1400, '2026-12-01', NULL, 'ERC-VECO-2026-12-COMS', 'Y'
+WHERE NOT EXISTS (SELECT 1 FROM DU_RATE_SCHEDULE WHERE SOURCE_REF = 'ERC-VECO-2026-12-COMS');
+
+INSERT INTO DU_RATE_SCHEDULE (DU_CODE, CLASS_CODE, RATE_PER_KWH, EFFECTIVE_DATE, EXPIRY_DATE, SOURCE_REF, IS_CURRENT)
+SELECT 'MERALCO', 'RES', 12.0200, '2026-12-01', NULL, 'ERC-MER-2026-12-RES', 'Y'
+WHERE NOT EXISTS (SELECT 1 FROM DU_RATE_SCHEDULE WHERE SOURCE_REF = 'ERC-MER-2026-12-RES');

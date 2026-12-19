@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>WattWise Dashboard</h1>
+    <p>Real-time overview of sub-meter bills, ERC/DU compliance audits, and active disputes from MySQL.</p>
+  </div>
+  <div class="btn-group">
+    <a href="{{ url_for('create_bill') }}" class="btn btn-primary">+ New Sub-Meter Bill</a>
+    <a href="{{ url_for('transactions') }}" class="btn btn-amber">Run Transaction</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Sub-Meter Bills</div>
+    <div class="kpi-value teal">{{ stats.total_bills }}</div>
+    <div class="kpi-sub">Stored in <code>SUBMETER_BILL</code></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Flagged Overcharges</div>
+    <div class="kpi-value danger">{{ stats.flagged_audits }}</div>
+    <div class="kpi-sub">Variance exceeding tolerance</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Open Disputes</div>
+    <div class="kpi-value amber">{{ stats.open_disputes }}</div>
+    <div class="kpi-sub">Pending landlord resolution</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Flagged Variance</div>
+    <div class="kpi-value danger">₱{{ "{:,.2f}".format(stats.total_overcharge) }}</div>
+    <div class="kpi-sub">Detected excess billing</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Recent Sub-Meter Bills</h2>
+    <a href="{{ url_for('list_bills') }}" class="btn btn-secondary btn-sm">View All Bills</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tenant</th>
+          <th>Property / Unit</th>
+          <th>Billing Period</th>
+          <th class="text-right">kWh</th>
+          <th class="text-right">Charged Rate</th>
+          <th class="text-right">Total Bill</th>
+          <th>Audit Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in recent_bills %}
+        <tr>
+          <td class="mono">#{{ b.SUB_BILL_ID }}</td>
+          <td>{{ b.TENANT_NAME }}</td>
+          <td>{{ b.PROPERTY_NAME }} — Unit {{ b.UNIT_NUMBER }}</td>
+          <td class="mono">{{ b.BILLING_PERIOD_START }} to {{ b.BILLING_PERIOD_END }}</td>
+          <td class="text-right">{{ "{:,.2f}".format(b.KWH_CONSUMED) }}</td>
+          <td class="text-right">₱{{ "{:,.4f}".format(b.CHARGED_RATE_PER_KWH) }}</td>
+          <td class="text-right"><strong>₱{{ "{:,.2f}".format(b.CHARGED_TOTAL) }}</strong></td>
+          <td>
+            {% if b.AUDIT_STATUS == 'FLAGGED' %}
+              <span class="badge badge-flagged">Flagged (+₱{{ "{:,.2f}".format(b.VARIANCE_AMOUNT) }})</span>
+            {% elif b.AUDIT_STATUS == 'OK' %}
+              <span class="badge badge-ok">Compliant</span>
+            {% else %}
+              <span class="badge badge-neutral">Unaudited</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="btn-group">
+              <a href="{{ url_for('edit_bill', sub_bill_id=b.SUB_BILL_ID) }}" class="btn btn-secondary btn-sm">Edit</a>
+              <a href="{{ url_for('delete_bill', sub_bill_id=b.SUB_BILL_ID) }}" class="btn btn-danger btn-sm">Delete</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-muted">No sub-meter bills found. Add one using "+ New Sub-Meter Bill".</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Current Official DU Rates</h2>
+      <a href="{{ url_for('list_rates') }}" class="btn btn-secondary btn-sm">View History</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Utility</th>
+            <th>Class</th>
+            <th class="text-right">Rate / kWh</th>
+            <th>Effective</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in active_rates %}
+          <tr>
+            <td><strong>{{ r.DU_CODE }}</strong></td>
+            <td>{{ r.CLASS_NAME }}</td>
+            <td class="text-right mono"><strong>₱{{ "{:,.4f}".format(r.RATE_PER_KWH) }}</strong></td>
+            <td class="mono">{{ r.EFFECTIVE_DATE }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted">No active rates configured.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Recent Disputes</h2>
+      <a href="{{ url_for('list_disputes') }}" class="btn btn-secondary btn-sm">All Disputes</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dispute</th>
+            <th>Tenant</th>
+            <th class="text-right">Variance</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in recent_disputes %}
+          <tr>
+            <td class="mono">#{{ d.DISPUTE_ID }} (Bill #{{ d.SUB_BILL_ID }})</td>
+            <td>{{ d.TENANT_NAME }}</td>
+            <td class="text-right">₱{{ "{:,.2f}".format(d.VARIANCE_AMOUNT) }}</td>
+            <td>
+              {% if d.DISPUTE_STATUS == 'OPEN' %}
+                <span class="badge badge-open">Open</span>
+              {% elif d.DISPUTE_STATUS == 'IN_REVIEW' %}
+                <span class="badge badge-review">In Review</span>
+              {% else %}
+                <span class="badge badge-ok">{{ d.DISPUTE_STATUS }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted">No disputes recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Official DU Rate Schedules{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Official DU Rate Schedules</h1>
+    <p>Versioned ERC-approved Distribution Utility tariffs stored in <code>DU_RATE_SCHEDULE</code>.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Rate ID</th>
+          <th>Utility</th>
+          <th>Region</th>
+          <th>Customer Class</th>
+          <th class="text-right">Rate / kWh</th>
+          <th>Effective</th>
+          <th>Expiry</th>
+          <th>Source Ref</th>
+          <th>Current</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rates %}
+        <tr>
+          <td class="mono">#{{ r.RATE_ID }}</td>
+          <td><strong>{{ r.DU_CODE }}</strong> — {{ r.DU_NAME }}</td>
+          <td>{{ r.DU_REGION }}</td>
+          <td>{{ r.CLASS_NAME }} ({{ r.CLASS_CODE }})</td>
+          <td class="text-right mono"><strong>₱{{ "{:,.4f}".format(r.RATE_PER_KWH) }}</strong></td>
+          <td class="mono">{{ r.EFFECTIVE_DATE }}</td>
+          <td class="mono">{{ r.EXPIRY_DATE or '—' }}</td>
+          <td class="mono">{{ r.SOURCE_REF }}</td>
+          <td>
+            {% if r.IS_CURRENT == 'Y' %}
+              <span class="badge badge-ok">Current</span>
+            {% else %}
+              <span class="badge badge-neutral">Historical</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-muted">No rate schedules found in MySQL.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

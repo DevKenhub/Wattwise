@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Delete Bill #{{ bill.SUB_BILL_ID }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Delete Sub-Meter Bill #{{ bill.SUB_BILL_ID }}</h1>
+    <p>Confirm permanent removal of this record from the MySQL database.</p>
+  </div>
+  <a href="{{ url_for('list_bills') }}" class="btn btn-secondary">&larr; Back to Bills</a>
+</div>
+
+<div class="card" style="border-top: 4px solid #dc2626; max-width: 680px;">
+  <div class="alert alert-danger" style="margin-bottom:1.1rem;">
+    This action permanently deletes <strong>Sub-Meter Bill #{{ bill.SUB_BILL_ID }}</strong>
+    {% if bill.audit_count or bill.dispute_count %}
+      along with <strong>{{ bill.audit_count }} linked audit(s)</strong> and <strong>{{ bill.dispute_count }} dispute(s)</strong> (cascade delete).
+    {% endif %}
+  </div>
+
+  <table>
+    <tbody>
+      <tr><th style="width:200px;">Tenant</th><td>{{ bill.TENANT_NAME }}</td></tr>
+      <tr><th>Landlord</th><td>{{ bill.LANDLORD_NAME }}</td></tr>
+      <tr><th>Property / Unit</th><td>{{ bill.PROPERTY_NAME }} — Unit {{ bill.UNIT_NUMBER }}</td></tr>
+      <tr><th>Billing Period</th><td class="mono">{{ bill.BILLING_PERIOD_START }} to {{ bill.BILLING_PERIOD_END }}</td></tr>
+      <tr><th>Readings</th><td class="mono">{{ "{:,.2f}".format(bill.PREV_READING) }} → {{ "{:,.2f}".format(bill.CURR_READING) }} ({{ "{:,.2f}".format(bill.KWH_CONSUMED) }} kWh)</td></tr>
+      <tr><th>Charged Rate</th><td class="mono">₱{{ "{:,.4f}".format(bill.CHARGED_RATE_PER_KWH) }}/kWh</td></tr>
+      <tr><th>Charged Total</th><td><strong>₱{{ "{:,.2f}".format(bill.CHARGED_TOTAL) }}</strong></td></tr>
+      <tr><th>Date Issued</th><td class="mono">{{ bill.DATE_ISSUED }}</td></tr>
+    </tbody>
+  </table>
+
+  <form method="POST" style="margin-top:1.35rem;">
+    <div class="btn-group">
+      <button type="submit" class="btn btn-danger">Confirm Delete from MySQL</button>
+      <a href="{{ url_for('list_bills') }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

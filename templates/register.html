@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — WattWise</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="auth-page">
+  <div class="auth-card wide">
+    <div class="auth-logo">
+      <span class="brand-icon">W</span>
+      <h1>Create WattWise Account</h1>
+    </div>
+    <p class="auth-subtitle">Register as a Tenant or Landlord. Your profile is saved atomically to MySQL.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('register') }}">
+      <div class="form-group">
+        <label for="role">Account Role</label>
+        <select id="role" name="role" onchange="toggleRoleFields()" required>
+          <option value="TENANT">Tenant (Sub-Metered Renter)</option>
+          <option value="LANDLORD">Landlord (Property Owner)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input id="full_name" name="full_name" type="text" required placeholder="e.g., Juan Dela Cruz" />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" required placeholder="e.g., juan@example.com" />
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" minlength="6" required placeholder="Min. 6 characters" />
+        </div>
+        <div class="form-group">
+          <label for="confirm_password">Confirm Password</label>
+          <input id="confirm_password" name="confirm_password" type="password" minlength="6" required placeholder="Repeat password" />
+        </div>
+      </div>
+
+      <!-- Tenant-specific fields -->
+      <div id="tenant-fields">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="unit_id">Rental Unit (Optional)</label>
+            <select id="unit_id" name="unit_id">
+              <option value="">-- Assign Later --</option>
+              {% for u in units %}
+                <option value="{{ u.UNIT_ID }}">{{ u.PROPERTY_NAME }} — Unit {{ u.UNIT_NUMBER }} ({{ u.UNIT_TYPE }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="move_in_date">Move-in Date</label>
+            <input id="move_in_date" name="move_in_date" type="date" value="{{ today }}" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Landlord-specific fields -->
+      <div id="landlord-fields" style="display:none;">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="phone">Phone Number (Optional)</label>
+            <input id="phone" name="phone" type="text" placeholder="09XX-XXX-XXXX" />
+          </div>
+          <div class="form-group">
+            <label for="tin">TIN (Optional)</label>
+            <input id="tin" name="tin" type="text" placeholder="XXX-XXX-XXX-XXX" />
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.5rem;">Register Account</button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+    </div>
+  </div>
+
+  <script>
+    function toggleRoleFields() {
+      const role = document.getElementById('role').value;
+      document.getElementById('tenant-fields').style.display = role === 'TENANT' ? 'block' : 'none';
+      document.getElementById('landlord-fields').style.display = role === 'LANDLORD' ? 'block' : 'none';
+    }
+  </script>
+</body>
+</html>
